@@ -76,3 +76,8 @@ py -X utf8 $cli block-tag remove '交易'
 - 连接超时时，先确认校园网或校园 VPN 可用，再运行 `py -X utf8 $cli check`。也可用 `py -X utf8 $cli --system-proxy check` 对比系统代理。HTTP 响应只说明服务可达，实际检索请用 `verify` 检查。
 
 更多选项见 `py -X utf8 $cli tree --help` 和 `py -X utf8 $cli reviews --help`。接口行为以旦夕服务为准。相关项目见 [旦夕开发组的 DanXi 客户端](https://github.com/DanXi-Dev/DanXi)。
+
+## 贡献者 · Contributors
+
+- [@Dominic0421](https://github.com/Dominic0421) 发起项目，设计检索与屏蔽规则，参与实测并维护仓库。
+- [@codex](https://github.com/codex)（OpenAI 编程助手）协助实现命令行工具和 Codex 技能，编写测试与使用文档。
