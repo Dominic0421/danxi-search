@@ -1,0 +1,4 @@
+interface:
+  display_name: "旦夕检索"
+  short_description: "检索复旦旦夕树洞与蛋壳课评，支持标签与关键词组合筛选、屏蔽和汇总"
+  default_prompt: "用 $danxi-search 查树洞和蛋壳课评里关于高等数学的期末反馈，屏蔽求课，只给结论。"
