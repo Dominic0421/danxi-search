@@ -11,6 +11,7 @@ import tempfile
 import unicodedata
 import session_dx
 from session_dx import Client, Problem, login, vault
+from name_dx import Person
 
 CONFIG = Path(os.environ["LOCALAPPDATA"]) / "danxi-search" / "blocked.json"
 SIZE = 10
@@ -189,7 +190,13 @@ def floor_pages(client, keyword, hole, pages, stats, tag=None):
 def tree(client, args, match, stats):
     words = unique(args.include)
     tags = TagFilter(args, stats)
-    if not words and not args.hole:
+    person = Person(args.name, args.initials) if args.name or args.initials else None
+    if person:
+        stats["name_matches"] = {"full_name": 0, "initials": 0}
+        stats["initials"] = person.forms
+        if person.warning:
+            stats["warning"] = person.warning
+    if not words and not args.hole and not person:
         stats["scope"] = "标签下的近期主楼" if tags.tags else "最近的主楼"
         seeds = [t for t in tags.tags if norm(t) not in tags.blocked] if tags.any else tags.tags[:1]
         streams = [floor_pages(client, None, None, args.pages, stats, name)
@@ -199,8 +206,10 @@ def tree(client, args, match, stats):
         streams = [floor_pages(client, None, args.hole, args.pages, stats)]
     else:
         stats["scope"] = "关键词检索返回的主楼和回复"
-        streams = [floor_pages(client, word, None, args.pages, stats)
-                   for word in (words if match.any else words[:1])]
+        seeds = person.seeds if person else (words if match.any else words[:1])
+        if person:
+            stats["scope"] = "人名检索返回的主楼和回复，缩写仅作候选"
+        streams = [floor_pages(client, word, None, args.pages, stats) for word in seeds]
     if tags.wanted and (tags.wanted <= tags.blocked or
                         (not tags.any and tags.wanted & tags.blocked)):
         return
@@ -228,6 +237,10 @@ def tree(client, args, match, stats):
                     raise Problem(SCHEMA)
                 if not text.strip() or not match.accepts(text):
                     continue
+                if person:
+                    form = person.match(text)
+                    if not form:
+                        continue
                 hid = number(item, "hole_id")
                 if args.hole and hid != args.hole:
                     raise Problem(SCHEMA)
@@ -240,6 +253,9 @@ def tree(client, args, match, stats):
                     result["tags"] = names
                 elif post is not None and isinstance(post.get("tags"), list):
                     result["tags"] = tag_names(post)
+                if person:
+                    result["name_match"] = form
+                    stats["name_matches"][form] += 1
                 yield result
 
 
@@ -323,6 +339,13 @@ def clean(value):
     return value.strip()
 
 
+def initials(value):
+    letters = re.sub(r"[.· \-]", "", norm(value))
+    if not re.fullmatch("[a-z]{2,12}", letters):
+        raise argparse.ArgumentTypeError("首字母缩写需要 2 至 12 个英文字母。")
+    return letters
+
+
 def positive(value):
     if int(value) < 1:
         raise argparse.ArgumentTypeError("请输入正整数")
@@ -357,6 +380,9 @@ def parse(argv=None):
         sub.add_argument("--pages", type=positive, help="每个检索词或课程查询最多读取的页数")
         sub.add_argument("--details", action="store_true", help="包含命中明细，供汇总或回查")
         if name == "tree":
+            sub.add_argument("--name", type=clean, help="同时检索全名与拼音首字母，不加称谓")
+            sub.add_argument("--initials", type=initials, action="append", default=[],
+                             help="指定首字母，可重复，覆盖自动推断，也可单独使用")
             sub.add_argument("--hole", type=positive, help="限定树洞编号")
             sub.add_argument("-t", "--tag", type=clean, action="append", default=[],
                              help="精确匹配帖子标签，可重复")
